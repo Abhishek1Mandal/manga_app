@@ -15,7 +15,7 @@ class KotatsuApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
 
     return MaterialApp.router(
-      title: 'Kotatsu',
+      title: 'Manga App',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: pureBlack ? AppTheme.black : AppTheme.dark,

@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:kotatsu_flutter/app/kotatsu_app.dart';
+import 'package:manga_app/app/kotatsu_app.dart';
 
 void main() {
   testWidgets('app starts and shows the home destination', (tester) async {

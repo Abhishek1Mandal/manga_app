@@ -7,6 +7,7 @@ import '../../features/home/presentation/home_screen.dart';
 import '../../features/library/presentation/library_screen.dart';
 import '../../features/manga_details/manga_details_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
+import '../../features/sources/presentation/sources_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -22,6 +23,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/manga/:id', builder: (_, state) => MangaDetailsScreen(mangaId: state.pathParameters['id']!)),
+      GoRoute(path: '/sources', builder: (_, __) => const SourcesScreen()),
     ],
   );
   ref.onDispose(router.dispose);

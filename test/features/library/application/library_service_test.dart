@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kotatsu_flutter/features/library/application/library_service.dart';
-import 'package:kotatsu_flutter/features/library/domain/library_entry.dart';
-import 'package:kotatsu_flutter/features/library/domain/library_repository.dart';
+import 'package:manga_app/features/library/application/library_service.dart';
+import 'package:manga_app/features/library/domain/library_entry.dart';
+import 'package:manga_app/features/library/domain/library_repository.dart';
 
 class _FakeLibraryRepository implements LibraryRepository {
   final Map<String, LibraryEntry> _entries = {};

@@ -1,5 +1,5 @@
-name: kotatsu_flutter
-description: Flutter foundation for the Kotatsu-Redo migration.
+name: manga_app
+description: Manga App — Flutter manga reader and source extension framework.
 publish_to: none
 version: 0.1.0+1
 

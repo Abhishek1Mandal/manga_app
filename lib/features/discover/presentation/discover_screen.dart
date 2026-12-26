@@ -1,11 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class DiscoverScreen extends StatelessWidget {
   const DiscoverScreen({super.key});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Discover')),
+    appBar: AppBar(
+        title: const Text('Discover'),
+        actions: [
+          IconButton(
+            tooltip: 'Manga sources',
+            onPressed: () => context.push('/sources'),
+            icon: const Icon(Icons.extension_outlined),
+          ),
+        ],
+      ),
     body: ListView(padding: const EdgeInsets.all(20), children: [
       TextField(
         enabled: false,

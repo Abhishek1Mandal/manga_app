@@ -8,6 +8,7 @@ import '../../features/library/presentation/library_screen.dart';
 import '../../features/manga_details/manga_details_screen.dart';
 import '../../features/settings/presentation/settings_screen.dart';
 import '../../features/sources/presentation/sources_screen.dart';
+import '../../features/sources/presentation/parser_browse_screens.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
@@ -24,6 +25,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/manga/:id', builder: (_, state) => MangaDetailsScreen(mangaId: state.pathParameters['id']!)),
       GoRoute(path: '/sources', builder: (_, __) => const SourcesScreen()),
+      GoRoute(path: '/sources/:sourceId', builder: (_, state) => SourceSearchScreen(sourceId: state.pathParameters['sourceId']!)),
+      GoRoute(path: '/sources/:sourceId/manga/:mangaId', builder: (_, state) => ParserMangaDetailsScreen(sourceId: state.pathParameters['sourceId']!, mangaId: state.pathParameters['mangaId']!)),
+      GoRoute(path: '/sources/:sourceId/manga/:mangaId/chapter/:chapterId', builder: (_, state) => ParserChapterReaderScreen(sourceId: state.pathParameters['sourceId']!, chapterId: state.pathParameters['chapterId']!)),
     ],
   );
   ref.onDispose(router.dispose);

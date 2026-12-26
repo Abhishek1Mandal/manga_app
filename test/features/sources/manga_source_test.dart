@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:manga_app/features/sources/domain/parser_contracts.dart';
+import 'package:kotatsu_flutter/features/sources/domain/parser_contracts.dart';
 
 void main() {
   group('MangaSource', () {

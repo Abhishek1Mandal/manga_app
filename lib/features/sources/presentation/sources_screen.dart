@@ -1,29 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../application/source_providers.dart';
 import '../domain/parser_contracts.dart';
 
-class SourcesScreen extends ConsumerStatefulWidget {
+class SourcesScreen extends ConsumerWidget {
   const SourcesScreen({super.key});
 
   @override
-  ConsumerState<SourcesScreen> createState() => _SourcesScreenState();
-}
-
-class _SourcesScreenState extends ConsumerState<SourcesScreen> {
-  final _searchController = TextEditingController();
-  String _query = '';
-  String _filter = 'All';
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final capabilities = ref.watch(parserCapabilitiesProvider);
     final sources = ref.watch(mangaSourcesProvider);
 
@@ -32,7 +18,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         title: const Text('Manga Sources'),
         actions: [
           IconButton(
-            tooltip: 'Refresh sources',
+            tooltip: 'Refresh source catalogue',
             onPressed: () {
               ref.invalidate(parserCapabilitiesProvider);
               ref.invalidate(mangaSourcesProvider);
@@ -45,7 +31,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         onRefresh: () async {
           ref.invalidate(parserCapabilitiesProvider);
           ref.invalidate(mangaSourcesProvider);
-          await ref.read(mangaSourcesProvider.future).catchError((_) => <MangaSource>[]);
+          await ref.read(mangaSourcesProvider.future);
         },
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -61,46 +47,16 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               data: (value) => _StatusCard(
                 icon: value.integrated ? Icons.extension : Icons.extension_off,
                 title: value.integrated
-                    ? '${value.sourceCount} sources available'
-                    : 'Parser engine not connected',
-                message: value.integrated
-                    ? 'The native parser runtime is ready on ${value.platform}.'
-                    : (value.message ??
-                        'The 900+ Kotatsu sources are provided by a separate Kotlin/JVM parser library. '
-                        'The Flutter source manager is ready, but the parser runtime still needs to be connected.'),
+                    ? '${value.sourceCount} parser sources loaded'
+                    : 'Parser engine unavailable',
+                message: value.message ?? 'Parser runtime status is unknown.',
                 warning: !value.integrated,
+                detail: value.integrated
+                    ? 'Revision ${value.parserRevision ?? "unknown"} • API ${value.parserApiVersion ?? "?"}'
+                    : null,
               ),
             ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _searchController,
-              onChanged: (value) => setState(() => _query = value.trim().toLowerCase()),
-              decoration: InputDecoration(
-                hintText: 'Search sources by name or language',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _query.isEmpty
-                    ? null
-                    : IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'All', label: Text('All')),
-                ButtonSegment(value: 'Enabled', label: Text('Enabled')),
-                ButtonSegment(value: 'Disabled', label: Text('Disabled')),
-              ],
-              selected: {_filter},
-              onSelectionChanged: (selection) => setState(() => _filter = selection.first),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             sources.when(
               loading: () => const Padding(
                 padding: EdgeInsets.all(32),
@@ -108,47 +64,127 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               ),
               error: (error, _) => _StatusCard(
                 icon: Icons.cloud_off,
-                title: 'Unable to load sources',
+                title: 'Unable to load parser sources',
                 message: error.toString(),
                 warning: true,
               ),
-              data: (items) {
-                final filtered = items.where((source) {
-                  final matchesQuery = source.name.toLowerCase().contains(_query) ||
-                      (source.language ?? '').toLowerCase().contains(_query);
-                  final matchesFilter = _filter == 'All' ||
-                      (_filter == 'Enabled' && source.isEnabled) ||
-                      (_filter == 'Disabled' && !source.isEnabled);
-                  return matchesQuery && matchesFilter;
-                }).toList()
-                  ..sort((a, b) {
-                    if (a.isPinned != b.isPinned) return a.isPinned ? -1 : 1;
-                    return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-                  });
-
-                if (items.isEmpty) {
-                  return const _StatusCard(
-                    icon: Icons.extension,
-                    title: 'No parser sources returned',
-                    message: 'The native parser runtime has not supplied a source catalogue yet.',
-                    warning: true,
-                  );
-                }
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${filtered.length} of ${items.length} sources',
-                        style: Theme.of(context).textTheme.labelLarge),
-                    const SizedBox(height: 8),
-                    ...filtered.map((source) => _SourceTile(source: source)),
-                  ],
-                );
-              },
+              data: (items) => _SourceList(items: items),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SourceList extends StatefulWidget {
+  const _SourceList({required this.items});
+  final List<MangaSource> items;
+
+  @override
+  State<_SourceList> createState() => _SourceListState();
+}
+
+class _SourceListState extends State<_SourceList> {
+  final _search = TextEditingController();
+  String _language = 'All';
+  bool _showBroken = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final languages = widget.items.map((e) => e.language ?? 'Unknown').toSet().toList()..sort();
+    final filtered = widget.items.where((source) {
+      final query = _search.text.trim().toLowerCase();
+      final matchesQuery = source.name.toLowerCase().contains(query) ||
+          source.id.toLowerCase().contains(query) ||
+          (source.language ?? '').toLowerCase().contains(query);
+      final matchesLanguage = _language == 'All' || source.language == _language;
+      final matchesHealth = _showBroken || !source.isBroken;
+      return matchesQuery && matchesLanguage && matchesHealth;
+    }).toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        TextField(
+          controller: _search,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'Find a source',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: _search.text.isEmpty
+                ? null
+                : IconButton(
+                    onPressed: () {
+                      _search.clear();
+                      setState(() {});
+                    },
+                    icon: const Icon(Icons.close),
+                  ),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _language,
+                decoration: const InputDecoration(labelText: 'Language', border: OutlineInputBorder()),
+                items: ['All', ...languages].map((value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(value == 'All' ? 'All languages' : value),
+                )).toList(),
+                onChanged: (value) => setState(() => _language = value ?? 'All'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            FilterChip(
+              label: const Text('Show broken'),
+              selected: _showBroken,
+              onSelected: (value) => setState(() => _showBroken = value),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text('${filtered.length} of ${widget.items.length} sources',
+            style: Theme.of(context).textTheme.labelLarge),
+        const SizedBox(height: 6),
+        if (widget.items.isEmpty)
+          const _StatusCard(
+            icon: Icons.extension_off,
+            title: 'No sources returned',
+            message: 'The parser library returned an empty source registry.',
+            warning: true,
+          )
+        else if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: Text('No matching sources.')),
+          )
+        else
+          ...filtered.map((source) => Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                child: Text(source.name.isEmpty ? '?' : source.name.substring(0, 1).toUpperCase()),
+              ),
+              title: Text(source.name),
+              subtitle: Text('${source.language ?? "Unknown"} • ${source.contentType.name}'),
+              trailing: source.isBroken
+                  ? const Tooltip(message: 'Parser is marked as broken', child: Icon(Icons.warning_amber, color: Colors.orange))
+                  : const Icon(Icons.chevron_right),
+              enabled: !source.isBroken,
+              onTap: source.isBroken ? null : () => context.push('/sources/${Uri.encodeComponent(source.id)}'),
+            ),
+          )),
+      ],
     );
   }
 }
@@ -159,12 +195,14 @@ class _StatusCard extends StatelessWidget {
     required this.title,
     required this.message,
     this.warning = false,
+    this.detail,
   });
 
   final IconData icon;
   final String title;
   final String message;
   final bool warning;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +220,10 @@ class _StatusCard extends StatelessWidget {
                 Text(title, style: Theme.of(context).textTheme.titleMedium),
                 const SizedBox(height: 6),
                 Text(message, style: Theme.of(context).textTheme.bodySmall),
+                if (detail != null) ...[
+                  const SizedBox(height: 6),
+                  Text(detail!, style: Theme.of(context).textTheme.labelSmall),
+                ],
               ]),
             ),
           ],
@@ -189,31 +231,4 @@ class _StatusCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SourceTile extends StatelessWidget {
-  const _SourceTile({required this.source});
-  final MangaSource source;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ListTile(
-      leading: CircleAvatar(child: Text(source.name.isEmpty ? '?' : source.name[0].toUpperCase())),
-      title: Text(source.name),
-      subtitle: Text([
-        if (source.language?.isNotEmpty == true) source.language!,
-        source.contentType.name,
-        if (!source.isWorking) 'Reported unavailable',
-      ].join(' • ')),
-      trailing: Wrap(
-        spacing: 4,
-        children: [
-          if (source.isNsfw) const Icon(Icons.visibility_off_outlined, size: 18),
-          if (source.isPinned) const Icon(Icons.push_pin_outlined, size: 18),
-          Icon(source.isEnabled ? Icons.check_circle : Icons.pause_circle_outline,
-              color: source.isEnabled ? Colors.green : Theme.of(context).disabledColor),
-        ],
-      ),
-    ),
-  );
 }

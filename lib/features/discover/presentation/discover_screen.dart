@@ -26,7 +26,7 @@ class DiscoverScreen extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 20),
-      const _InfoTile(icon: Icons.public, title: 'Online sources', text: 'The parser adapter and source catalogue will be integrated after the parser audit.'),
+      const _InfoTile(icon: Icons.public, title: 'Online sources', text: 'Browse the live Kotatsu parser catalogue and search manga by source.'),
       const _InfoTile(icon: Icons.filter_alt_outlined, title: 'Search and filters', text: 'Search by title, author, genre and source will be implemented with the catalogue.'),
       const _InfoTile(icon: Icons.swap_horiz, title: 'Alternative sources', text: 'Finding equivalent titles across sources is planned for a later phase.'),
     ]),

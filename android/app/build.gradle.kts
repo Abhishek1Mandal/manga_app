@@ -11,6 +11,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -39,4 +40,16 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+
+dependencies {
+    // The same parser revision pinned by the supplied Kotatsu-Redo source archive.
+    implementation("com.github.clquwu:kotatsu-parsers-redo:5f2e793e97") {
+        exclude(group = "org.json", module = "json")
+    }
+
+    implementation("com.squareup.okhttp3:okhttp:5.3.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

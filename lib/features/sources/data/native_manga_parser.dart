@@ -2,12 +2,9 @@ import 'package:flutter/services.dart';
 
 import '../domain/parser_contracts.dart';
 
-/// Flutter adapter for the Android parser runtime.
-///
-/// The Android implementation is responsible for loading Kotatsu parser
-/// bundles and translating their models to primitive Map/List values.
-/// iOS intentionally reports unsupported until a portable parser runtime
-/// or Dart source implementation is available.
+/// Calls the real Kotatsu Kotlin/JVM parser runtime on Android.
+/// iOS intentionally reports the parser as unavailable until a portable
+/// parser runtime is selected and implemented.
 class NativeMangaParser implements MangaParser {
   NativeMangaParser({MethodChannel? channel})
       : _channel = channel ?? const MethodChannel('app.kotatsu/parser');
@@ -23,7 +20,7 @@ class NativeMangaParser implements MangaParser {
       return const ParserCapabilities(
         platform: 'unsupported',
         integrated: false,
-        message: 'No native parser adapter is registered on this platform.',
+        message: 'The Kotatsu parser runtime is currently available on Android only.',
       );
     } on PlatformException catch (error) {
       return ParserCapabilities(
@@ -36,44 +33,61 @@ class NativeMangaParser implements MangaParser {
 
   @override
   Future<List<MangaSource>> getSources() async {
-    final capabilities = await getCapabilities();
-    if (!capabilities.integrated) return const [];
-    final result = await _invokeList('getSources');
-    return result.map((item) => MangaSource.fromMap(item)).toList(growable: false);
+    final result = await _channel.invokeListMethod<Object?>('getSources');
+    return (result ?? const [])
+        .whereType<Map>()
+        .map((item) => MangaSource.fromMap(item.cast<Object?, Object?>()))
+        .toList(growable: false);
   }
 
   @override
-  Future<List<Map<String, Object?>>> search(SourceSearchRequest request) async {
-    final result = await _invokeList('search', request.toMap());
-    return result.map((item) => item.cast<String, Object?>()).toList(growable: false);
+  Future<List<ParserMangaItem>> search(SourceSearchRequest request) async {
+    final result = await _channel.invokeListMethod<Object?>('search', request.toMap());
+    return (result ?? const [])
+        .whereType<Map>()
+        .map((item) => ParserMangaItem.fromMap(item.cast<Object?, Object?>()))
+        .toList(growable: false);
   }
 
   @override
-  Future<Map<String, Object?>?> getMangaDetails(String sourceId, String mangaId) async {
+  Future<ParserMangaItem?> getMangaDetails(String sourceId, String mangaId) async {
     final result = await _channel.invokeMapMethod<Object?, Object?>(
       'getMangaDetails',
       {'sourceId': sourceId, 'mangaId': mangaId},
     );
-    return result?.cast<String, Object?>();
+    return result == null ? null : ParserMangaItem.fromMap(result);
   }
 
   @override
-  Future<List<Map<String, Object?>>> getChapters(String sourceId, String mangaId) async {
-    final result = await _invokeList('getChapters', {'sourceId': sourceId, 'mangaId': mangaId});
-    return result.map((item) => item.cast<String, Object?>()).toList(growable: false);
+  Future<List<ParserChapter>> getChapters(String sourceId, String mangaId) async {
+    final result = await _channel.invokeListMethod<Object?>(
+      'getChapters',
+      {'sourceId': sourceId, 'mangaId': mangaId},
+    );
+    return (result ?? const [])
+        .whereType<Map>()
+        .map((item) => ParserChapter.fromMap(item.cast<Object?, Object?>()))
+        .toList(growable: false);
   }
 
   @override
   Future<List<String>> getPageUrls(String sourceId, String chapterId) async {
-    final result = await _invokeList('getPageUrls', {'sourceId': sourceId, 'chapterId': chapterId});
-    return result.map((item) => item['url']?.toString() ?? '').where((url) => url.isNotEmpty).toList();
+    final result = await _channel.invokeListMethod<Object?>(
+      'getPageUrls',
+      {'sourceId': sourceId, 'chapterId': chapterId},
+    );
+    return (result ?? const []).map((value) => value.toString()).toList(growable: false);
+  }
+  @override
+  Future<Uint8List> loadImage(String sourceId, String url) async {
+    final bytes = await _channel.invokeMethod<Uint8List>(
+      'loadImage',
+      {'sourceId': sourceId, 'url': url},
+    );
+    if (bytes == null || bytes.isEmpty) {
+      throw StateError('The parser returned an empty image response.');
+    }
+    return bytes;
   }
 
-  Future<List<Map<Object?, Object?>>> _invokeList(String method, [Map<String, Object?>? arguments]) async {
-    final result = await _channel.invokeListMethod<Object?>(method, arguments);
-    return (result ?? const [])
-        .whereType<Map>()
-        .map((item) => item.cast<Object?, Object?>())
-        .toList(growable: false);
-  }
 }

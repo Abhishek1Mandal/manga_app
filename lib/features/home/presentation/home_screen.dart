@@ -6,7 +6,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Manga App')),
+      appBar: AppBar(title: const Text('Kotatsu')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
